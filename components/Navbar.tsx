@@ -4,6 +4,7 @@ import React, { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Button } from "./Button";
+import { db } from "@/lib/db";
 
 export const Navbar: React.FC = () => {
   const pathname = usePathname();
@@ -16,10 +17,10 @@ export const Navbar: React.FC = () => {
     // though the best way is usually a specialized /api/auth/me endpoint
     const fetchUser = async () => {
       try {
-        const res = await fetch("/api/performance"); // Using an existing API that might return 401 if not logged in
+        const res = await fetch("/api/auth/me");
         if (res.ok) {
-           // If we had a /api/auth/me we'd use that.
-           // For this demo, we'll just assume they are logged in if they can reach dashboard
+          const data = await res.json();
+          setUser(data.user);
         }
       } catch (e) {}
     };
@@ -29,6 +30,17 @@ export const Navbar: React.FC = () => {
   const handleLogout = async () => {
     try {
       await fetch("/api/auth/logout", { method: "POST" });
+      
+      // Clear only the current data instead of deleting the whole DB structure
+      await Promise.all([
+        db.subjects.clear(),
+        db.performances.clear(),
+        db.predictions.clear(),
+        db.recommendations.clear(),
+        db.students.clear()
+      ]);
+      
+      setUser(null);
       router.push("/login");
       router.refresh();
     } catch (error) {
@@ -60,7 +72,7 @@ export const Navbar: React.FC = () => {
       <div className="user-info" style={{ marginLeft: "auto" }}>
         <div className="user-profile">
           <span className="user-icon">👤</span>
-          <span style={{ fontSize: "0.9rem" }}>User</span>
+          <span style={{ fontSize: "0.9rem" }}>{user?.name || "User"}</span>
         </div>
         <Button variant="logout" onClick={handleLogout}>Logout</Button>
       </div>

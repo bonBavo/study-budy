@@ -33,7 +33,7 @@ export const subjectSchema = z.object({
 });
 
 export const performanceSchema = z.object({
-  subjectId: z.string().min(1, "Subject is required"),
+  subjectId: z.coerce.number().min(1, "Subject is required"),
   score: z.coerce.number().min(0, "Score must be at least 0").max(100, "Score cannot exceed 100"),
   studyHours: z.coerce.number().min(0, "Study hours must be at least 0"),
 });

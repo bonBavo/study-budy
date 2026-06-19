@@ -1,5 +1,4 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { subjectSchema } from "@/types";
 import { jwtVerify } from "jose";
 import { cookies } from "next/headers";
@@ -23,10 +22,12 @@ async function getUserId() {
 
 export async function GET() {
   try {
+    const { prisma } = await import("@/lib/prisma");
     const userId = await getUserId();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
     const subjects = await prisma.subject.findMany({
+      where: { studentId: userId },
       orderBy: { name: "asc" },
     });
     return NextResponse.json(subjects);
@@ -37,6 +38,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const { prisma } = await import("@/lib/prisma");
     const userId = await getUserId();
     if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
@@ -48,7 +50,10 @@ export async function POST(request: Request) {
     }
 
     const subject = await prisma.subject.create({
-      data: result.data,
+      data: {
+        ...result.data,
+        studentId: userId,
+      },
     });
 
     return NextResponse.json(subject, { status: 201 });

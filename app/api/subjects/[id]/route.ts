@@ -1,13 +1,42 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { subjectSchema } from "@/types";
+import { jwtVerify } from "jose";
+import { cookies } from "next/headers";
+
+const JWT_SECRET = new TextEncoder().encode(
+  process.env.JWT_SECRET || 'fallback_secret'
+);
+
+async function getUserId() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('session')?.value;
+  if (!token) return null;
+  
+  try {
+    const { payload } = await jwtVerify(token, JWT_SECRET);
+    return payload.userId as string;
+  } catch (e) {
+    return null;
+  }
+}
 
 export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { prisma } = await import("@/lib/prisma");
+    const userId = await getUserId();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
     const { id } = await params;
+    
+    // Check ownership
+    const existing = await prisma.subject.findFirst({
+      where: { id, studentId: userId }
+    });
+    if (!existing) return NextResponse.json({ error: "Not Found" }, { status: 404 });
+
     const body = await request.json();
     const result = subjectSchema.safeParse(body);
 
@@ -31,7 +60,18 @@ export async function DELETE(
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
+    const { prisma } = await import("@/lib/prisma");
+    const userId = await getUserId();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
     const { id } = await params;
+
+    // Check ownership
+    const existing = await prisma.subject.findFirst({
+      where: { id, studentId: userId }
+    });
+    if (!existing) return NextResponse.json({ error: "Not Found" }, { status: 404 });
+
     await prisma.subject.delete({
       where: { id },
     });

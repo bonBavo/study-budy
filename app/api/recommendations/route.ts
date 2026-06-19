@@ -1,10 +1,33 @@
 import { NextResponse } from "next/server";
-import { prisma } from "@/lib/prisma";
 import { CLASSIFICATIONS } from "@/types";
+import { jwtVerify } from "jose";
+import { cookies } from "next/headers";
+
+const JWT_SECRET = new TextEncoder().encode(
+  process.env.JWT_SECRET || 'fallback_secret'
+);
+
+async function getUserId() {
+  const cookieStore = await cookies();
+  const token = cookieStore.get('session')?.value;
+  if (!token) return null;
+  
+  try {
+    const { payload } = await jwtVerify(token, JWT_SECRET);
+    return payload.userId as string;
+  } catch (e) {
+    return null;
+  }
+}
 
 export async function GET() {
   try {
+    const { prisma } = await import("@/lib/prisma");
+    const userId = await getUserId();
+    if (!userId) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+
     const subjects = await prisma.subject.findMany({
+      where: { studentId: userId },
       include: {
         performances: {
           orderBy: { createdAt: "desc" },
@@ -13,7 +36,7 @@ export async function GET() {
       }
     });
 
-    const recommendations = subjects.map(subject => {
+    const recommendations = subjects.map((subject: typeof subjects[0]) => {
       const perfs = subject.performances;
       const avgScore = perfs.length > 0 
         ? perfs.reduce((acc, curr) => acc + curr.score, 0) / perfs.length 
